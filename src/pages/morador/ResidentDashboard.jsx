@@ -1,4 +1,4 @@
-import { AlertTriangle, CalendarDays, ChevronRight, Megaphone, Package, UserRound, Wrench } from 'lucide-react'
+import { AlertTriangle, CalendarDays, CalendarPlus, ChevronRight, Megaphone, Package, UserPlus, UserRound, Wrench } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ConfirmDialog from '../../components/ConfirmDialog'
@@ -14,16 +14,29 @@ import ResidentLayout from '../../layouts/ResidentLayout'
 const icons = { package: Package, visitor: UserRound, ticket: Wrench, payment: CalendarDays, reservation: CalendarDays, notice: Megaphone }
 // Itens que pedem atenção levam o selo +; os demais são só informação
 const fresh = ['approval', 'package', 'visitor', 'ticket', 'payment']
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const VINCULOS = { PROPRIETARIO: 'proprietário', INQUILINO: 'inquilino' }
+const plural = (count, one, many) => (count === 1 ? one : many)
 
-// O prédio em miniatura com o apartamento aceso: "você mora aqui"
-function MiniTower({ unit }) {
+// O prédio com o apartamento aceso: "você mora aqui". É a assinatura da tela.
+function Predio({ unit }) {
   const floor = unitFloor(unit)
   const position = Number(String(unit.number || '').slice(-2))
   const litFloor = Number.isInteger(floor) && floor > 0 ? Math.min(floor, 8) : null
   const litColumn = position > 0 ? ((position - 1) % 4) + 1 : null
   const cells = []
   for (let row = 8; row >= 1; row -= 1) for (let column = 1; column <= 4; column += 1) cells.push(<i key={`${row}-${column}`} className={row === litFloor && column === litColumn ? 'acesa' : undefined} />)
-  return <span className="mini-torre" aria-hidden="true">{cells}</span>
+  return <span className="pm-predio" aria-hidden="true">{cells}</span>
+}
+
+// Uma placa do painel: quantos itens pedem atenção, com o + verde quando há algo novo
+function Placa({ count, one, many, onClick }) {
+  return (
+    <button type="button" className="pm-placa" onClick={onClick} disabled={!count}>
+      <b className={count ? 'tem' : undefined}>{count ? `+${count}` : '0'}</b>
+      <small>{plural(count, one, many)}</small>
+    </button>
+  )
 }
 
 function packageCodeClass(code = '') {
@@ -44,6 +57,15 @@ export default function ResidentDashboard() {
   const feedState = loadState(remote, ['packages', 'reservations', 'visitors', 'tickets', 'notices'])
   const ownUnit = (data.units || []).find((unit) => unit.id && unit.id === resident.unitId) || { number: resident.unit, floor: null }
   const flash = (message) => { setFeedback(message); setTimeout(() => setFeedback(''), 2600) }
+
+  // A próxima reserva ganha um cartão próprio; o feed fica com o resto
+  const nextReservation = items.find((item) => item.kind === 'reservation')?.record || null
+  const feedItems = items.filter((item) => item.kind !== 'reservation')
+  const parcels = items.filter((item) => item.kind === 'package')
+  const visitsToday = items.filter((item) => item.kind === 'visitor').length
+  const openTickets = items.filter((item) => item.kind === 'ticket').length
+  const where = [resident.tower, VINCULOS[resident.relation]].filter(Boolean).join(', ')
+  const [, month, day] = String(nextReservation?.date || '').split('-')
 
   function open(item) {
     if (item.kind === 'package') return setParcel(item.record)
@@ -70,26 +92,56 @@ export default function ResidentDashboard() {
 
   return (
     <ResidentLayout>
-      <section className="resident-page resident-page--dashboard inicio">
-        <header className="inicio__eu">
-          <MiniTower unit={ownUnit} />
-          <div><small>Olá, {resident.name.split(' ')[0]}</small><h1>Apartamento {resident.unit}{resident.tower ? ` · ${resident.tower}` : ''}</h1></div>
+      <section className="resident-page resident-page--dashboard pm">
+        <header className="pm-hero">
+          <div className="pm-hero__eu">
+            <p className="pm-hero__ola">Olá, {resident.name.split(' ')[0]}</p>
+            <h1>Apartamento {resident.unit}</h1>
+            {where && <p className="pm-hero__onde">{where}</p>}
+          </div>
+          <Predio unit={ownUnit} />
+          <div className="pm-placas">
+            <Placa count={parcels.length} one="encomenda na portaria" many="encomendas na portaria" onClick={() => parcels[0] && setParcel(parcels[0].record)} />
+            <Placa count={visitsToday} one="visita hoje" many="visitas hoje" onClick={() => navigate('/morador/visitantes')} />
+            <Placa count={openTickets} one="chamado em andamento" many="chamados em andamento" onClick={() => navigate('/morador/chamados')} />
+          </div>
         </header>
-        {urgentNotice && <button className="urgent-alert" onClick={() => navigate(`/morador/comunicados/${encodeURIComponent(urgentNotice.id)}`)}><AlertTriangle aria-hidden="true" /><span><small>Urgente</small><strong>{urgentNotice.title}</strong><em>Ver detalhes</em></span></button>}
-        <div className="inicio__sec"><h2>Para o {resident.unit || 'seu apartamento'}</h2><span>{items.length} {items.length === 1 ? 'novidade' : 'novidades'}</span></div>
-        <div className="feed">
-          {items.map((item) => {
-            const Icon = icons[item.kind]
-            const mark = fresh.includes(item.kind) ? <span className="selo" aria-hidden="true">+</span> : <span className="feed__icone" aria-hidden="true"><Icon size={17} /></span>
-            if (item.kind === 'approval') return <div className="item" key={item.id}>{mark}<div className="item__texto"><strong>{item.title}</strong><small>{item.text}</small>
-              <div className="item__bt"><button type="button" className="secondary-button btn-sm" onClick={() => setPending({ record: item.record, status: 'CONFIRMADA', label: 'Aprovar reserva' })}>Aprovar</button><button type="button" className="danger-button btn-sm" onClick={() => setPending({ record: item.record, status: 'RECUSADA', label: 'Recusar reserva' })}>Recusar</button></div></div></div>
-            return <button type="button" className="item item--link" key={item.id} onClick={() => open(item)}>{mark}<span className="item__texto"><strong>{item.title}</strong><small>{item.text}</small></span><ChevronRight size={16} aria-hidden="true" /></button>
-          })}
-          {(!items.length || feedState.errors.length > 0) && <LoadNotice state={feedState} empty={items.length ? null : <p className="dashboard-empty">Nada novo para a sua unidade por enquanto.</p>} />}
+
+        {urgentNotice && <button className="urgent-alert pm-alerta" onClick={() => navigate(`/morador/comunicados/${encodeURIComponent(urgentNotice.id)}`)}><AlertTriangle aria-hidden="true" /><span><small>Urgente</small><strong>{urgentNotice.title}</strong><em>Ver detalhes</em></span></button>}
+
+        <nav className="pm-atalhos" aria-label="Atalhos">
+          <button type="button" className="pm-atalho pm-atalho--principal" onClick={() => navigate('/morador/visitantes', { state: { create: true } })}><span className="pm-atalho__ic"><UserPlus size={22} aria-hidden="true" /></span>Autorizar visita</button>
+          <button type="button" className="pm-atalho" onClick={() => navigate('/morador/reservas', { state: { create: true } })}><span className="pm-atalho__ic"><CalendarPlus size={22} aria-hidden="true" /></span>Reservar área</button>
+          <button type="button" className="pm-atalho" onClick={() => navigate('/morador/chamados', { state: { create: true } })}><span className="pm-atalho__ic"><Wrench size={22} aria-hidden="true" /></span>Abrir chamado</button>
+          <button type="button" className="pm-atalho" onClick={() => navigate('/morador/comunicados')}><span className="pm-atalho__ic"><Megaphone size={22} aria-hidden="true" /></span>Comunicados</button>
+        </nav>
+
+        <div className="pm-feed">
+          <div className="inicio__sec"><h2>Para o {resident.unit || 'seu apartamento'}</h2><span>{feedItems.length} {feedItems.length === 1 ? 'novidade' : 'novidades'}</span></div>
+          <div className="feed">
+            {feedItems.map((item) => {
+              const Icon = icons[item.kind]
+              const mark = fresh.includes(item.kind) ? <span className="selo" aria-hidden="true">+</span> : <span className="feed__icone" aria-hidden="true"><Icon size={17} /></span>
+              if (item.kind === 'approval') return <div className="item" key={item.id}>{mark}<div className="item__texto"><strong>{item.title}</strong><small>{item.text}</small>
+                <div className="item__bt"><button type="button" className="secondary-button btn-sm" onClick={() => setPending({ record: item.record, status: 'CONFIRMADA', label: 'Aprovar reserva' })}>Aprovar</button><button type="button" className="danger-button btn-sm" onClick={() => setPending({ record: item.record, status: 'RECUSADA', label: 'Recusar reserva' })}>Recusar</button></div></div></div>
+              return <button type="button" className="item item--link" key={item.id} onClick={() => open(item)}>{mark}<span className="item__texto"><strong>{item.title}</strong><small>{item.text}</small></span><ChevronRight size={16} aria-hidden="true" /></button>
+            })}
+            {(!feedItems.length || feedState.errors.length > 0) && <LoadNotice state={feedState} empty={feedItems.length ? null : <p className="dashboard-empty">Nada novo para a sua unidade por enquanto.</p>} />}
+          </div>
         </div>
-        <div className="inicio__acoes">
-          <button className="wide-action" onClick={() => navigate('/morador/visitantes', { state: { create: true } })}>Autorizar visita</button>
-          <div className="quick-actions"><button onClick={() => navigate('/morador/reservas', { state: { create: true } })}>Reservar área</button><button onClick={() => navigate('/morador/chamados', { state: { create: true } })}>Abrir chamado</button></div>
+
+        <div className="pm-reserva-bloco">
+          <h2 className="pm-titulo">Próxima reserva</h2>
+          {nextReservation
+            ? <button type="button" className="pm-reserva" onClick={() => navigate('/morador/reservas')}>
+                <span className="pm-data" aria-hidden="true"><b>{Number(day)}</b><small>{MESES[Number(month) - 1]}</small></span>
+                <span className="pm-reserva__texto"><strong>{nextReservation.area}</strong><small>Das {nextReservation.startTime} às {nextReservation.endTime}</small></span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            : <div className="pm-reserva pm-reserva--vazia">
+                <span className="pm-reserva__texto"><strong>Nenhuma reserva marcada</strong><small>Salão, churrasqueira e outras áreas podem ser reservadas por aqui.</small></span>
+                <button type="button" className="secondary-button btn-sm" onClick={() => navigate('/morador/reservas', { state: { create: true } })}>Reservar área</button>
+              </div>}
         </div>
       </section>
       <Modal open={Boolean(parcel)} title="Sua encomenda chegou" onClose={() => setParcel(null)}>

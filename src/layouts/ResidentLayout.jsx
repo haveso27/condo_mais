@@ -22,7 +22,7 @@ export default function ResidentLayout({ children }) {
   return (
     <div className="resident-shell">
       <header className="resident-header">
-        <Brand inverse compact />
+        <Brand inverse compact to="/morador" />
         <nav className="resident-desktop-nav" aria-label="Navegação principal">{links.map(({ to, label, desktopLabel, icon: Icon }) => <Link to={to} key={to} className={isCurrent(to) ? 'active' : ''} aria-current={isCurrent(to) ? 'page' : undefined}><Icon size={18} /><span>{desktopLabel || label}</span></Link>)}</nav>
         <div className="resident-header__actions">{adminView && <button className="resident-switch" aria-label="Visão administrador" onClick={() => navigate('/admin')}><CircleGauge size={18} /><span>Visão administrador</span></button>}<button aria-label="Ver comunicados" onClick={() => navigate('/morador/comunicados')}><Bell size={20} /></button><button aria-label="Abrir meu perfil" onClick={() => navigate('/morador/perfil')}><CircleUserRound size={22} /></button></div>
       </header>
