@@ -1337,3 +1337,12 @@ button.pm-reserva:hover { border-color: var(--border-forte); }
   .pm-atalho__ic { transition: none; }
 }
 .brand--link { text-decoration: none; }
+
+/* Assistente: três pontos de "digitando" enquanto a resposta não chega (o serviço pode estar acordando) */
+.assistant-message--loading { display: flex; align-items: center; gap: 10px; font-style: normal; }
+.assistant-typing { display: inline-flex; flex: 0 0 auto; gap: 4px; }
+.assistant-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--petroleo); animation: assistant-ponto 1.2s ease-in-out infinite; }
+.assistant-typing i:nth-child(2) { animation-delay: .15s; }
+.assistant-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes assistant-ponto { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .assistant-typing i { animation: none; opacity: .6; } }
