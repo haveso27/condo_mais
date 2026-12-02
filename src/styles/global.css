@@ -1336,3 +1336,4 @@ button.pm-reserva:hover { border-color: var(--border-forte); }
   .pm-predio i.acesa { animation: none; }
   .pm-atalho__ic { transition: none; }
 }
+.brand--link { text-decoration: none; }

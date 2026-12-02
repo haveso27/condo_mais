@@ -35,7 +35,7 @@ export default function PlatformLayout() {
 
   return <div className="platform-app-shell">
     <aside className={`platform-sidebar${menuOpen ? ' platform-sidebar--open' : ''}`} aria-label="Navegação da plataforma">
-      <div className="platform-sidebar__brand"><Brand inverse /><button ref={closeButtonRef} type="button" aria-label="Fechar menu" onClick={() => setMenuOpen(false)}><X size={22} /></button></div>
+      <div className="platform-sidebar__brand"><Brand inverse to="/plataforma" onClick={() => setMenuOpen(false)} /><button ref={closeButtonRef} type="button" aria-label="Fechar menu" onClick={() => setMenuOpen(false)}><X size={22} /></button></div>
       <div className="platform-sidebar__identity"><ShieldCheck size={19} /><div><strong>Condo+ Plataforma</strong><span>Administrador Master</span></div></div>
       <nav>{links.map(([label, to, Icon, end]) => <NavLink key={to} to={to} end={end}><Icon size={20} /><span>{label}</span></NavLink>)}</nav>
       <NavLink className="platform-sidebar__logout" to="/" onClick={logout}><LogOut size={20} /> Sair</NavLink>

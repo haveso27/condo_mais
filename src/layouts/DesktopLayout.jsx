@@ -34,7 +34,7 @@ export default function DesktopLayout({ role, children }) {
   return (
     <div className="desktop-shell">
       <aside className="sidebar">
-        <Brand inverse />
+        <Brand inverse to={`/${role}`} />
         <button className="compact-menu-button" aria-expanded={menuOpen} aria-haspopup="dialog" onClick={() => setMenuOpen(true)}><Menu size={22} /> Menu</button>
         <nav aria-label="Menu principal">{groups.map(([group, links]) => <Fragment key={group}><div className="sidebar__grupo">{group}</div>{links.map(([label, to, Icon, countKey]) => {
           const count = countKey ? counts[countKey] : 0
