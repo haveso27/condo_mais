@@ -5,7 +5,8 @@ import NumberStepper from './NumberStepper'
 import SearchableSelect from './SearchableSelect'
 import TimeSelect from './TimeSelect'
 
-export default function DynamicForm({ fields, values, onChange, error, columns = true }) {
+// autoKeys: campos preenchidos pela leitura da etiqueta; ganham a marca "Lido da etiqueta" enquanto tiverem valor
+export default function DynamicForm({ fields, values, onChange, error, columns = true, autoKeys = [] }) {
   const formId = useId()
   const root = useRef(null)
   const invalidKey = errorField(fields, values, error)
@@ -28,13 +29,15 @@ export default function DynamicForm({ fields, values, onChange, error, columns =
           onChange: (event) => onChange(field.key, field.type === 'checkbox' ? event.target.checked : event.target.value),
         }
         if (field.type === 'checkbox') return <label className="form-checkbox" key={field.key} htmlFor={id}><input id={id} name={field.key} type="checkbox" checked={Boolean(values[field.key])} onChange={common.onChange} /> {field.label}</label>
-        return <label key={field.key} htmlFor={id}><span>{field.label}{field.required && <span className="required-mark" aria-hidden="true"> *</span>}</span>
+        const auto = autoKeys.includes(field.key) && Boolean(values[field.key])
+        return <label key={field.key} htmlFor={id} className={auto ? 'is-auto' : undefined}><span>{field.label}{field.required && <span className="required-mark" aria-hidden="true"> *</span>}</span>
           {field.type === 'select' ? <select {...common}><option value="">Selecione</option>{field.options.map((option) => <option key={option} value={option}>{option === option.toUpperCase() ? statusLabel(option) : option}</option>)}</select>
             : field.type === 'search' ? <SearchableSelect {...common} options={field.options || []} onChange={(next) => onChange(field.key, next)} placeholder={field.placeholder} />
               : field.type === 'timeselect' ? <TimeSelect {...common} onChange={(next) => onChange(field.key, next)} />
                 : field.type === 'stepper' ? <NumberStepper {...common} label={field.label} min={field.min} max={field.max} onChange={(next) => onChange(field.key, next)} />
                   : field.type === 'textarea' ? <textarea {...common} placeholder={field.placeholder || ''} />
               : <input {...common} type={field.type || 'text'} placeholder={field.placeholder || ''} />}
+          {auto && <small className="auto-tag">Lido da etiqueta</small>}
           {field.hint && <small className="field-hint">{field.hint}</small>}
           {invalid && <span id={`${id}-error`} className="field-error" role="alert">{error}</span>}
         </label>
