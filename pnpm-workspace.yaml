@@ -1,0 +1,3 @@
+allowBuilds:
+  # O postinstall do tesseract.js só imprime um aviso de apoio; o app não precisa dele.
+  tesseract.js: false
