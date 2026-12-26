@@ -83,6 +83,21 @@ test('registrar encomenda envia unidade, código e observação; retirada usa PU
   assert.equal(calls.length, 2)
 })
 
+test('destinatário escolhido na leitura da etiqueta vai como moradorId, só enquanto a unidade for a dele', async () => {
+  setToken('token')
+  const units = [{ id: 'a-101', tower: 'Torre A', number: '101' }, { id: 'a-202', tower: 'Torre A', number: '202' }]
+  const { fetchImpl, calls } = fakeFetch([['/recebimento', 200, dto]])
+  const recipient = { id: 'u-9', apartamentoId: 'a-101' }
+  await registrarEncomenda({ tower: 'Torre A', unit: '101', code: 'BR1', recipient }, units, { fetchImpl })
+  assert.equal(JSON.parse(calls[0].init.body).moradorId, 'u-9')
+  // o porteiro trocou a unidade depois da leitura: o morador antigo não segue junto
+  await registrarEncomenda({ tower: 'Torre A', unit: '202', code: 'BR1', recipient }, units, { fetchImpl })
+  assert.equal('moradorId' in JSON.parse(calls[1].init.body), false)
+  // sem destinatário identificado nunca vai moradorId
+  await registrarEncomenda({ noRecipient: true, code: 'BR1', recipient }, units, { fetchImpl })
+  assert.equal('moradorId' in JSON.parse(calls[2].init.body), false)
+})
+
 test('mesma unidade: compara torre e número; sem torre, só o número', () => {
   assert.equal(sameUnit({ tower: 'Torre A', unit: '101' }, { tower: 'Torre A', unit: '101' }), true)
   assert.equal(sameUnit({ tower: 'Torre A', unit: '101' }, { tower: 'Torre B', unit: '101' }), false)

@@ -54,7 +54,9 @@ export async function registrarEncomenda(form, units, options) {
   const code = String(form.code || '').trim()
   if (!code) throw new ApiError(400, 'Informe o código de identificação da encomenda.')
   const notes = String(form.notes || '').trim()
-  return apiPost('/portaria/encomendas/recebimento', { apartamentoId: unit?.id || null, codigoIdentificacao: code, observacao: notes || null }, options)
+  // Destinatário escolhido pela leitura da etiqueta: só vale se a unidade do formulário ainda é a dele (o porteiro pode ter mudado a unidade depois)
+  const moradorId = unit && form.recipient?.apartamentoId === unit.id ? form.recipient.id : ''
+  return apiPost('/portaria/encomendas/recebimento', { apartamentoId: unit?.id || null, codigoIdentificacao: code, observacao: notes || null, ...(moradorId ? { moradorId } : {}) }, options)
 }
 
 // Retirada: o nome de quem retira sempre; sem destinatário, também o código que a pessoa apresentou (o backend
