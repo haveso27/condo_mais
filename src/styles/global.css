@@ -1346,3 +1346,25 @@ button.pm-reserva:hover { border-color: var(--border-forte); }
 .assistant-typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes assistant-ponto { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .assistant-typing i { animation: none; opacity: .6; } }
+
+/* Leitura da etiqueta de encomenda (portaria): mesma paleta e cantos do restante do app */
+.etiqueta { display: grid; gap: 10px; margin-bottom: 18px; padding: 14px; background: var(--info-bg); border-left: var(--junta) solid var(--petroleo); border-radius: 0; }
+.etiqueta__topo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.etiqueta__botao { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; font-weight: 600; }
+.etiqueta__ajuda { flex: 1 1 220px; margin: 0; color: var(--info-tx); font-size: 13px; }
+.etiqueta__resultado { display: grid; gap: 8px; }
+.etiqueta__resultado:empty { display: none; }
+.etiqueta__linha { margin: 0; color: var(--info-tx); font-size: 13.5px; }
+.etiqueta__destinatario { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.etiqueta__aviso { margin: 0; padding: 8px 10px; background: #fff0f1; border-left: var(--junta) solid #cc3544; color: var(--vinho); font-size: 13px; }
+.etiqueta__pergunta { display: grid; gap: 8px; }
+.etiqueta__candidatos { display: flex; flex-wrap: wrap; gap: 8px; }
+.etiqueta__candidato { min-height: 44px; padding: 8px 14px; border: 0; border-radius: var(--canto); background: #fff; color: var(--navy); box-shadow: inset 0 0 0 1.5px var(--navy); font-weight: 600; text-align: left; cursor: pointer; }
+.etiqueta__candidato:hover { background: #eef3f8; }
+.etiqueta__candidato:focus-visible { outline: 3px solid #01588d59; outline-offset: 1px; }
+.etiqueta__diagnostico { font-size: 12.5px; color: var(--muted); }
+.etiqueta__diagnostico summary { cursor: pointer; color: var(--petroleo); font-weight: 600; }
+.etiqueta__diagnostico ul { margin: 6px 0 0; padding-left: 18px; }
+/* Campo preenchido pela máquina: a marca some quando a pessoa edita */
+.form-grid label.is-auto input, .form-grid label.is-auto select, .form-stack label.is-auto input, .form-stack label.is-auto select { border-color: var(--petroleo); background: var(--info-bg); box-shadow: inset 0 0 0 1px var(--petroleo); }
+.auto-tag { color: var(--petroleo); font-size: 12px; font-weight: 600; }
