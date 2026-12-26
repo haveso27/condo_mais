@@ -1,5 +1,5 @@
 import { ChevronRight, Search } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Facade, { FacadeLegend } from '../../components/Facade'
 import TicketSteps from '../../components/TicketSteps'
@@ -23,6 +23,9 @@ import { reservasService } from '../../services/reservasService'
 import { basicValidation, noticePeriodError, unitDuplicate, unitEditPatch, unitStatusField, matchesQuery, statusLabel, todayIso } from '../../services/serviceUtils'
 import { visitPeriodError, visitantesService, visitorEntryError } from '../../services/visitantesService'
 import { findPackageUnit } from '../../services/encomendasApi'
+import { aplicarLeitura, aplicarMorador, editarCampo, esquecerDestinatario } from '../../features/portaria/etiqueta/formulario'
+// Leitura da etiqueta: só a portaria usa; ZXing, Tesseract e o modelo (~9 MB) só são baixados quando o leitor aparece
+const EtiquetaScanner = lazy(() => import('../../components/EtiquetaScanner'))
 import { towerDeletionMessage } from '../../services/cadastrosApi'
 import { TICKET_COMMON_AREA, ticketNextStatuses, ticketUnitLabel } from '../../services/chamadosApi'
 import { noticeMentions, ticketOption } from '../../services/comunicadosApi'
@@ -98,6 +101,10 @@ function EntityModule({ role, type }) {
   const [details, setDetails] = useState(null)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState({})
+  // Campos do formulário de encomenda preenchidos pela leitura da etiqueta (mostram "Lido da etiqueta" até alguém editar)
+  const [autoMarks, setAutoMarks] = useState([])
+  const formRef = useRef(form)
+  formRef.current = form
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
   const [pendingAction, setPendingAction] = useState(null)
@@ -211,14 +218,23 @@ function EntityModule({ role, type }) {
   const resetFilters = () => { setQuery(''); setTab(0); setFilters({ tower: '', unit: '', priority: '', category: '', date: '', user: '', operation: '', doorman: '' }) }
   const setFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }))
   const flash = (message) => { setSaved(message); setTimeout(() => setSaved(''), 2600) }
-  function startCreate() { setEditing(null); setForm(staffPage ? { role: 'PORTARIA' } : {}); setError(''); setOpen(true) }
-  function startEdit(record) { setEditing(record); setForm(config.collection === 'units' ? { ...record, owner: record.owners?.[0] || '', resident: record.residents?.[0] || '' } : { ...record }); setError(''); setDetails(null); setOpen(true) }
+  function startCreate() { setEditing(null); setForm(staffPage ? { role: 'PORTARIA' } : {}); setAutoMarks([]); setError(''); setOpen(true) }
+  function startEdit(record) { setAutoMarks([]); setEditing(record); setForm(config.collection === 'units' ? { ...record, owner: record.owners?.[0] || '', resident: record.residents?.[0] || '' } : { ...record }); setError(''); setDetails(null); setOpen(true) }
 
   // Executa um comando na API mantendo o formulário/diálogo aberto em caso de erro
   async function runRemote(run, onError) {
     if (busy) return false
     setBusy(true)
     try { await run(); return true } catch (remoteError) { onError(remoteError.message); return false } finally { setBusy(false) }
+  }
+
+  // Resultado do leitor de etiqueta -> formulário. Só preenche e marca; registrar continua sendo uma ação da portaria.
+  function applyLabel(apply) {
+    const result = apply(formRef.current, autoMarks)
+    formRef.current = result.form
+    setForm(result.form)
+    setAutoMarks(result.marks)
+    setError('')
   }
 
   async function saveRecord() {
@@ -477,7 +493,7 @@ function EntityModule({ role, type }) {
         : <div className="table-wrap">{!(unitsPage && unitView === 'fachada') && <table><thead><tr>{config.columns.map(([label, key]) => <th className={key === 'status' ? 'status-column' : undefined} key={label}>{label}</th>)}<th className="action-column"><span className="sr-only">Ações</span></th></tr></thead><tbody>{rows.map((row) => <tr key={row.id} className="is-clickable" onClick={(event) => { if (!event.target.closest('button, a, input, select, textarea')) openDetails(row) }}>{config.columns.map(([label, key, secondKey], columnIndex) => { const value = cellValue(row, key, secondKey); const badge = key === 'status' || key === 'priority'; return <td className={key === 'status' ? 'status-column' : columnIndex === 0 ? 'identity-column' : undefined} key={label}>{badge ? <StatusBadge status={value.first}>{statusLabel(value.first)}</StatusBadge> : <span className="cell-stack"><strong>{value.first}</strong>{value.second && <small>{value.second}</small>}{columnIndex === 0 && row.status && <span className="compact-row-status"><StatusBadge status={row.status}>{statusLabel(row.status)}</StatusBadge></span>}</span>}</td>})}<td className="action-column"><button type="button" className="row-action row-action--icon" aria-label="Ver detalhes" title="Ver detalhes" onClick={() => openDetails(row)}><ChevronRight size={18} aria-hidden="true" /></button></td></tr>)}</tbody></table>}{remoteState?.status === 'loading' ? <div className="empty-state" role="status"><strong>Carregando registros...</strong></div> : remoteState?.status === 'error' ? <div className="empty-state" role="alert"><strong>{remoteState.error}</strong><button className="text-link" onClick={() => (['units', 'residents', 'staff'].includes(config.collection) ? actions.reloadCadastros() : actions.reloadCollection(config.collection))}>Tentar novamente</button></div> : rows.length === 0 && <EmptyState title={emptyMessage(config.collection, Boolean(records.length && hasFilters))} onClear={records.length && hasFilters ? resetFilters : undefined} />}</div>}
       <div className="pagination"><span>Mostrando {rows.length} de {records.length} registros</span></div>
     </section>
-    <Modal open={open} title={editing ? `Editar ${config.title.toLowerCase()}` : config.action || 'Novo registro'} onClose={() => setOpen(false)} onConfirm={saveRecord} confirmLabel={busy ? 'Salvando...' : editing ? 'Salvar alterações' : (type.includes('encomendas') ? 'Registrar' : 'Salvar')}><DynamicForm fields={fields} values={form} onChange={(key, value) => { setForm((current) => ({ ...current, [key]: value, ...((remotePackages || remoteVisitors) && key === 'tower' ? { unit: '' } : {}) })); setError('') }} error={error} /></Modal>
+    <Modal open={open} title={editing ? `Editar ${config.title.toLowerCase()}` : config.action || 'Novo registro'} onClose={() => setOpen(false)} onConfirm={saveRecord} confirmLabel={busy ? 'Salvando...' : editing ? 'Salvar alterações' : (type.includes('encomendas') ? 'Registrar' : 'Salvar')}>{remotePackages && role === 'portaria' && !editing && <Suspense fallback={<p className="etiqueta__linha" role="status">Carregando o leitor de etiqueta...</p>}><EtiquetaScanner units={data.units} recipient={form.recipient} onResult={(leitura) => applyLabel((current, marks) => { const r = aplicarLeitura(current, leitura, marks); return { form: r.form, marks: r.marcas } })} onPick={(morador) => applyLabel((current, marks) => { const r = aplicarMorador(current, morador, marks); return { form: r.form, marks: r.marcas } })} onRejectRecipient={() => applyLabel((current, marks) => { const r = esquecerDestinatario(current, marks); return { form: r.form, marks: r.marcas } })} /></Suspense>}<DynamicForm fields={fields} values={form} autoKeys={autoMarks} onChange={(key, value) => { if (remotePackages) { const r = editarCampo(formRef.current, autoMarks, key, value, data.units || []); setForm(r.form); setAutoMarks(r.marcas) } else { setForm((current) => ({ ...current, [key]: value, ...(remoteVisitors && key === 'tower' ? { unit: '' } : {}) })) } setError('') }} error={error} /></Modal>
     <Modal variant="drawer" open={Boolean(details)} title={details ? (unitsPage ? `Unidade ${details.number}${details.tower ? ` · ${details.tower}` : ''}` : `Detalhes · ${details.code || (isUuid(details.id) ? details.title || details.name || '' : details.id)}`) : 'Detalhes'} onClose={() => setDetails(null)} >{details && config.collection === 'tickets' && <TicketSteps status={details.status} openedAt={details.openedAt} />}<RecordDetails record={details} collection={config.collection} />{details && unitsPage && <UnitActivity unit={details} data={data} />}{details && <div className="detail-actions">{detailActions(details)}</div>}{details && config.collection === 'tickets' && !(remoteTickets && details.status === 'ENCERRADO') && <div className="comment-box"><label>Adicionar comentário<textarea value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Descreva a atualização" /></label><button className="secondary-button" disabled={!comment.trim() || busy} onClick={() => { if (remoteTickets) { addRemoteComment(); return } actions.updateTicket(details.id, { comments: [...(details.comments || []), comment] }); setDetails({ ...details, comments: [...(details.comments || []), comment] }); setComment(''); flash('Comentário adicionado.') }}>Adicionar comentário</button></div>}</Modal>
     <ConfirmDialog open={Boolean(pendingAction)} title={pendingAction?.label} message={confirmationMessage(pendingAction?.record, pendingAction?.label, pendingAction?.status)} destructive={['RECUSADO', 'CANCELADA', 'ENCERRADO', 'INATIVO', 'EXCLUIDA', 'EXCLUIDO', 'AREA_INATIVA'].includes(pendingAction?.status)} confirmLabel={busy ? 'Aguarde...' : pendingAction?.label || 'Confirmar'} onCancel={() => { setPendingAction(null); setSolution(''); setPickup({}); setPickupError('') }} onConfirm={confirmAction} error={pendingAction?.action === 'package' ? pickupError : ''}>{remotePackages && pendingAction?.action === 'package' && <PickupFields record={pendingAction.record} values={pickup} towers={towerNames} units={data.units} onChange={(key, value) => { setPickup((current) => ({ ...current, [key]: value })); setPickupError('') }} />}{pendingAction?.action === 'ticket' && pendingAction?.status === 'RESOLVIDO' && <label className="confirm-extra">Solução aplicada (opcional)<textarea value={solution} onChange={(event) => setSolution(event.target.value)} placeholder="Ex.: disjuntor trocado pela empresa de manutenção" /></label>}</ConfirmDialog>
     <Modal open={Boolean(towerForm)} title="Nova torre" onClose={() => setTowerForm(null)} onConfirm={async () => { const ok = await runRemote(() => actions.createTower(towerForm.name), setError); if (ok) { setTowerForm(null); flash('Torre cadastrada.') } }} confirmLabel={busy ? 'Salvando...' : 'Salvar'}><DynamicForm fields={[{ key: 'name', label: 'Nome da torre / bloco', required: true }]} values={towerForm || {}} onChange={(key, value) => { setTowerForm((current) => ({ ...current, [key]: value })); setError('') }} error={towerForm ? error : ''} columns={false} /></Modal>

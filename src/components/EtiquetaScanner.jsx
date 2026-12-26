@@ -13,7 +13,8 @@ const MAX_CANDIDATOS = 4
 
 const rotuloMorador = (morador) => [morador.nome, [morador.torre, morador.apto].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
 
-export default function EtiquetaScanner({ units, recipient, onResult, onPick, onRejectRecipient }) {
+// processar: só para testes (troca a leitura real por uma resposta pronta)
+export default function EtiquetaScanner({ units, recipient, onResult, onPick, onRejectRecipient, processar }) {
   const input = useRef(null)
   const montado = useRef(true)
   const moradores = useRef(null) // promessa dos destinatários do condomínio (uma busca por abertura)
@@ -40,8 +41,8 @@ export default function EtiquetaScanner({ units, recipient, onResult, onPick, on
     setEstado('lendo')
     setDescartados([])
     try {
-      const [{ processarEtiqueta }, lista] = await Promise.all([import('../features/portaria/etiqueta/processarEtiqueta.js'), moradores.current])
-      const resultado = await processarEtiqueta(arquivo, { moradores: lista, unidades: units || [] })
+      const [leitor, lista] = await Promise.all([processar ? { processarEtiqueta: processar } : import('../features/portaria/etiqueta/processarEtiqueta.js'), moradores.current])
+      const resultado = await leitor.processarEtiqueta(arquivo, { moradores: lista, unidades: units || [] })
       if (!montado.current) return
       setLeitura({
         candidatos: resultado.candidatos,
